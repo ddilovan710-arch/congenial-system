@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>💰 نظام محاسبة المتجر</title>
+  <style>
+    body { font-family: "Cairo", sans-serif; margin:0; background:#f5f6fa; direction:rtl; font-size:20px; }
+    header { background:#2c3e50; color:white; padding:25px; text-align:center; font-size:28px; }
+    nav { display:flex; justify-content:center; gap:20px; background:#34495e; padding:15px; flex-wrap:wrap; }
+    nav button { background:#1abc9c; border:none; color:white; padding:20px 40px; border-radius:12px; cursor:pointer; font-size:22px; font-weight:bold; }
+    nav button:hover { background:#16a085; }
+    section { display:none; max-width:1000px; margin:30px auto; background:white; padding:30px; border-radius:15px; box-shadow:0 4px 15px rgba(0,0,0,0.15); font-size:22px; }
+    section.active { display:block; }
+    label { display:block; margin-top:15px; font-weight:bold; font-size:22px; }
+    input,button,select { margin:8px 0; padding:18px; border-radius:10px; border:1px solid #bbb; width:100%; box-sizing:border-box; font-size:22px; }
+    button.action { background:#3498db; color:white; border:none; width:100%; font-size:24px; font-weight:bold; }
+    button.action:hover { background:#2980b9; }
+    table { width:100%; border-collapse:collapse; margin-top:20px; font-size:20px; }
+    th,td { border:1px solid #ddd; padding:12px; text-align:center; }
+    th { background:#ecf0f1; font-size:22px; }
+    .btn-sm { padding:10px 20px; font-size:20px; margin:5px; border-radius:8px; cursor:pointer; }
+    .edit { background:#f39c12; color:white; border:none; }
+    .delete { background:#e74c3c; color:white; border:none; }
+    .neutral { background:#34495e; color:white; border:none; }
+
+    /* Modal */
+    .modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.55); z-index:999; }
+    .modal.open { display:flex; }
+    .modal__dialog { background:white; border-radius:12px; padding:25px; width:400px; max-width:90%; box-shadow:0 8px 24px rgba(0,0,0,.25); text-align:center; }
+  </style>
+</head>
+<body>
+  <header>💰 نظام محاسبة المتجر</header>
+  <nav>
+    <button onclick="showPage('sell')">💵 البيع</button>
+    <button onclick="showPage('products')">🛒 المنتجات</button>
+    <button onclick="showPage('profit')">📈 صافي الربح</button>
+    <button onclick="showPage('history')">📊 السجل</button>
+  </nav>
+
+  <!-- البيع -->
+  <section id="sell" class="active">
+    <h2>💵 بيع منتج</h2>
+    <label>📦 الباركود</label><input id="sellBarcode">
+    <label>🔢 الكمية</label><input id="sellQty" type="number" value="1">
+    <button class="action" onclick="showSellModal()">✅ تنفيذ البيع</button>
+  </section>
+
+  <!-- المنتجات -->
+  <section id="products">
+    <h2>🛒 إدارة المنتجات</h2>
+    <label>💲 سعر التكلفة</label><input id="pprice" type="number">
+    <label>📦 الباركود</label><input id="pbarcode">
+    <label>🔢 الكمية</label><input id="pstock" type="number">
+    <button class="action" onclick="addOrUpdateProduct()">➕ إضافة / تحديث</button>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button class="btn-sm" style="background:#22c55e" onclick="openIO('import','products')">📦 استيراد</button>
+      <button class="btn-sm" style="background:#f97316" onclick="openIO('export','products')">📤 تصدير</button>
+    </div>
+    <h2>📋 قائمة المنتجات</h2>
+    <p>💰 القيمة الكلية للبضاعة: <span id="inventoryValue">0</span></p>
+    <table id="productsTable"><thead><tr><th>الباركود</th><th>سعر التكلفة</th><th>المخزون</th><th>خيارات</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <!-- الربح -->
+  <section id="profit">
+    <h2>📈 صافي الربح</h2>
+    <p>💵 إجمالي المبيعات: <span id="totalSales">0</span></p>
+    <p>📦 إجمالي التكلفة: <span id="totalCost">0</span></p>
+    <p>✅ صافي الربح: <span id="netProfit">0</span></p>
+  </section>
+
+  <!-- السجل -->
+  <section id="history">
+    <h2>📊 سجل العمليات</h2>
+    <div style="display:flex; gap:8px; margin-bottom:8px;">
+      <button class="btn-sm" style="background:#22c55e" onclick="openIO('import','history')">📦 استيراد</button>
+      <button class="btn-sm" style="background:#f97316" onclick="openIO('export','history')">📤 تصدير</button>
+    </div>
+    <table id="historyTable"><thead><tr><th>النوع</th><th>الباركود</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th>التاريخ</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <!-- Modal البيع -->
+  <div id="sellModal" class="modal"><div class="modal__dialog">
+    <h3>🛒 تفاصيل البيع</h3>
+    <label>💲 سعر البيع</label><input id="modalSellPrice" type="number">
+    <label>🔢 الكمية</label><input id="modalSellQty" type="number" value="1">
+    <div style="display:flex; gap:10px; margin-top:12px;">
+      <button class="btn-sm" style="background:#22c55e" onclick="confirmSale()">✅ بيع</button>
+      <button class="btn-sm delete" data-close>❌ إغلاق</button>
+    </div>
+  </div></div>
+
+  <!-- Modal استيراد/تصدير -->
+  <div id="ioModal" class="modal"><div class="modal__dialog">
+    <h3 id="ioTitle">📦 عملية</h3>
+    <input id="ioMode" type="hidden"><input id="ioSource" type="hidden">
+    <label>📦 الباركود</label><input id="ioBarcode">
+    <label>🔢 الكمية</label><input id="ioQty" type="number" value="1">
+    <div style="display:flex; gap:10px; margin-top:12px;">
+      <button class="btn-sm" style="background:#22c55e" onclick="processIO()">✅ حفظ</button>
+      <button class="btn-sm delete" data-close>❌ إغلاق</button>
+    </div>
+  </div></div>
+
+  <script>
+    let products = JSON.parse(localStorage.getItem("products")||"[]");
+    let transactions = JSON.parse(localStorage.getItem("transactions")||"[]");
+
+    function saveData(){ localStorage.setItem("products",JSON.stringify(products)); localStorage.setItem("transactions",JSON.stringify(transactions)); }
+
+    function showPage(id){ document.querySelectorAll("section").forEach(s=>s.classList.remove("active")); document.getElementById(id).classList.add("active"); if(id==="products") loadProducts(); if(id==="history") loadHistory(); if(id==="profit") calcProfit(); }
+
+    function loadProducts(){ const tbody=document.querySelector("#productsTable tbody"); tbody.innerHTML=""; let total=0; products.forEach(p=>{ tbody.innerHTML+=`<tr><td>${p.barcode}</td><td>${p.price}</td><td>${p.stock}</td><td><button class="btn-sm edit" onclick="editProduct('${p.barcode}')">✏️</button><button class="btn-sm delete" onclick="deleteProduct('${p.barcode}')">🗑️</button></td></tr>`; total+=(p.price||0)*(p.stock||0); }); document.getElementById("inventoryValue").textContent=total.toFixed(2); }
+    function loadHistory(){ const tbody=document.querySelector("#historyTable tbody"); tbody.innerHTML=""; transactions.forEach(t=>{ tbody.innerHTML+=`<tr><td>${t.type}</td><td>${t.barcode}</td><td>${t.qty}</td><td>${t.price}</td><td>${t.total}</td><td>${t.date}</td></tr>`; }); }
+
+    function addOrUpdateProduct(){ const price=parseFloat(document.getElementById("pprice").value)||0; const barcode=document.getElementById("pbarcode").value.trim(); const stock=parseInt(document.getElementById("pstock").value)||0; if(!barcode)return alert("❌ أدخل الباركود"); let p=products.find(x=>x.barcode===barcode); if(p){ p.price=price||p.price; p.stock+=stock; } else { products.push({barcode,price,stock}); } saveData(); loadProducts(); }
+    function editProduct(b){ let p=products.find(x=>x.barcode===b); if(!p)return; document.getElementById("pbarcode").value=p.barcode; document.getElementById("pprice").value=p.price; document.getElementById("pstock").value=p.stock; showPage("products"); }
+    function deleteProduct(b){ products=products.filter(p=>p.barcode!==b); saveData(); loadProducts(); }
+
+    function recordTransaction(type,b,q,pr=0){ let p=products.find(x=>x.barcode===b)||{price:0}; transactions.push({type,barcode:b,qty:q,price:pr,total:pr*q,cost:(p.price||0)*q,date:new Date().toLocaleString()}); saveData(); }
+
+    // البيع
+    function showSellModal(){ openModal('sellModal'); }
+    function confirmSale(){ const b=document.getElementById("sellBarcode").value.trim(); const q=parseInt(document.getElementById("modalSellQty").value)||0; const pr=parseFloat(document.getElementById("modalSellPrice").value)||0; let p=products.find(x=>x.barcode===b); if(!p||p.stock<q)return alert("❌ مخزون غير كافي"); p.stock-=q; recordTransaction("بيع",b,q,pr); saveData(); loadProducts(); loadHistory(); closeModal('sellModal'); alert("✔ تمت عملية البيع"); }
+
+    // الاستيراد/التصدير
+    function openIO(mode,src){ document.getElementById("ioMode").value=mode; document.getElementById("ioSource").value=src; document.getElementById("ioTitle").textContent=mode==="import"?"📦 استيراد":"📤 تصدير"; openModal('ioModal'); }
+    function processIO(){ const mode=document.getElementById("ioMode").value; const src=document.getElementById("ioSource").value; const b=document.getElementById("ioBarcode").value.trim(); const q=parseInt(document.getElementById("ioQty").value)||0; if(!b||q<=0)return alert("❌ بيانات غير صالحة"); let p=products.find(x=>x.barcode===b); if(src==="products"){ if(!p&&mode==="import"){ products.push({barcode:b,price:0,stock:q}); } else if(p){ if(mode==="import"){ p.stock+=q; } else if(mode==="export"){ if(p.stock<q)return alert("❌ مخزون غير كافي"); p.stock-=q; } } else return alert("❌ غير موجود للتصدير"); } recordTransaction(mode==="import"?"استيراد":"تصدير",b,q); saveData(); loadProducts(); loadHistory(); closeModal('ioModal'); }
+
+    function calcProfit(){ let s=0,c=0; transactions.forEach(t=>{s+=(t.price||0)*(t.qty||0); c+=(t.cost||0);}); document.getElementById("totalSales").textContent=s.toFixed(2); document.getElementById("totalCost").textContent=c.toFixed(2); document.getElementById("netProfit").textContent=(s-c).toFixed(2); }
+
+    // Modal helpers
+    function openModal(id){ document.getElementById(id).classList.add("open"); }
+    function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+    document.addEventListener("click",e=>{ if(e.target.matches("[data-close]")) closeModal(e.target.closest(".modal").id); if(e.target.classList.contains("modal")) closeModal(e.target.id); });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape") document.querySelectorAll(".modal.open").forEach(m=>closeModal(m.id)); });
+
+    // init
+    loadProducts(); loadHistory();
+  </script>
+</body>
+</html>
